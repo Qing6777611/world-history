@@ -10,7 +10,7 @@ export function createGlobeSky(THREE: typeof import("three"), scene: Scene, came
       side: THREE.BackSide, depthWrite: false, toneMapped: false,
     });
     lifetime.add(() => skyMaterial.dispose());
-    skyMaterial.color.setRGB(2.8, 2.8, 2.8);
+    skyMaterial.color.setRGB(.62, .62, .62);
     const skyGeometry = new THREE.SphereGeometry(12000, 48, 32);
     lifetime.add(() => skyGeometry.dispose());
     const sky = new THREE.Mesh(skyGeometry, skyMaterial);

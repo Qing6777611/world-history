@@ -147,17 +147,19 @@ export default function GlobeView({ locale, historicalGeography = null, events, 
         let palette = countryPalette(features);
         const viewport=()=>{
           const width=element.clientWidth, height=element.clientHeight;
-          const footer=parseFloat(getComputedStyle(element).getPropertyValue("--globe-footer")) || 116;
-          return {width,height,footer,availableHeight:Math.max(160,height-footer)};
+          const styles=getComputedStyle(element);
+          const header=parseFloat(styles.getPropertyValue("--globe-header")) || 0;
+          const footer=parseFloat(styles.getPropertyValue("--globe-footer")) || 116;
+          return {width,height,header,footer,availableHeight:Math.max(160,height-header-footer)};
         };
-        const colors = (f: CountryFeature) => isLandBackground(f) ? "#526963" : isAdmin(f) ? f===selectedProvince ? "#ddbd78" : f===hovered ? "#d4dec7" : selectedProvince && f!==selectedProvince ? "#899d95" : adminColor(f.properties.id) : countryCode(f)===selectedCode.current ? "#a9ad96" : f===hovered ? "#c9d8c4" : palette.get(countryCode(f))!;
+        const colors = (f: CountryFeature) => isLandBackground(f) ? "#425c58" : isAdmin(f) ? f===selectedProvince ? "#d8b878" : f===hovered ? "#d4ddcb" : selectedProvince && f!==selectedProvince ? "#849992" : adminColor(f.properties.id) : countryCode(f)===selectedCode.current ? "#d0bc8e" : f===hovered ? "#cbd8c5" : palette.get(countryCode(f))!;
         const surfaceAltitude = (f: CountryFeature) => {
           const selected = countryCode(f) === selectedCode.current;
           const altitude = historicalMode() ? historicalSurfaceAltitude(f, selected, f === hovered)
             : isAdmin(f) ? .009 : selected ? .005 : f === hovered ? .007 : .004;
           return altitudeScale * altitude;
         };
-        const stroke = (f: CountryFeature) => isLandBackground(f) ? "" : isAdmin(f) ? f===hovered || f===selectedProvince ? "#fff1ca" : "#e1e8d980" : countryCode(f)===selectedCode.current ? "#e3d4a0" : "#263e43";
+        const stroke = (f: CountryFeature) => isLandBackground(f) ? "" : isAdmin(f) ? f===hovered || f===selectedProvince ? "#f3dfae" : "#d6e0d480" : countryCode(f)===selectedCode.current ? "#e2ca90" : "#263b3e";
         const localCities=()=>{
           if (historicalMode()) return [];
           if(!selectedCode.current)return globalCities;
@@ -264,13 +266,13 @@ export default function GlobeView({ locale, historicalGeography = null, events, 
         lifetime.add(() => { element.classList.remove("is-dragging"); element.replaceChildren(); });
         const globe: GlobeInstance = new Globe(element, { animateIn: false, rendererConfig: { antialias: true, alpha: true } });
         lifetime.add(() => globe._destructor());
-        globe.backgroundColor("#020408")
+        globe.backgroundColor("#05090d")
           .width(element.clientWidth).height(element.clientHeight)
-          .globeMaterial(new THREE.MeshPhongMaterial({ color: "#122d3a", shininess: 9, specular: "#1f4653" }))
-          .showAtmosphere(true).atmosphereColor("#658d9b").atmosphereAltitude(0.08)
+          .globeMaterial(new THREE.MeshPhongMaterial({ color: "#0d2530", shininess: 16, specular: "#36545c" }))
+          .showAtmosphere(true).atmosphereColor("#7da5ab").atmosphereAltitude(0.12)
           .showGraticules(false)
           .polygonsData(historicalMode() ? [backdrop, ...features] : features)
-          .polygonAltitude(f=>surfaceAltitude(f as CountryFeature)).polygonCapColor(f=>colors(f as CountryFeature)).polygonSideColor(() => "#203c43")
+          .polygonAltitude(f=>surfaceAltitude(f as CountryFeature)).polygonCapColor(f=>colors(f as CountryFeature)).polygonSideColor(() => "#253d3f")
           .polygonStrokeColor(f=>stroke(f as CountryFeature)).polygonsTransitionDuration(historicalMode() || reducedMotion.current ? 0 : 230)
           .labelsData(localCities()).labelLat("lat").labelLng("lng").labelAltitude(.017)
           .labelText(()=>"").labelSize(.01).labelIncludeDot(true).labelDotRadius(.12).labelResolution(8)
@@ -370,10 +372,9 @@ export default function GlobeView({ locale, historicalGeography = null, events, 
         controls.enableRotate = false; controls.enableZoom = false; controls.enablePan = false;
         controls.enableDamping = false; controls.autoRotate = false;
         const fitOverview = () => {
-          const {width:w,height:h,footer,availableHeight}=viewport();
+          const {width:w,height:h,header,footer,availableHeight}=viewport();
           const padding = Math.min(24, Math.min(w,availableHeight)*.04);
-          // Keep the globe above the timeline while the sky fills the canvas.
-          globe.globeOffset([0,-footer/2]);
+          globe.globeOffset([0,(header-footer)/2]);
           const tangent = Math.tan((globe.camera() as PerspectiveCamera).fov*Math.PI/360);
           const k = Math.min(tangent*(availableHeight-2*padding)/h, tangent*(w-2*padding)/h);
           overview.current.altitude = 1.08*Math.sqrt(1+1/(k*k))-1;
@@ -450,7 +451,7 @@ export default function GlobeView({ locale, historicalGeography = null, events, 
         let last = performance.now(), lastLabelLayout=0, lastDotRadius=.12, lastLabelState="";
         let renderedView = { ...camera.current };
         function layoutBubbles(){
-          const bounds=element.getBoundingClientRect(), footer=viewport().footer;
+          const bounds=element.getBoundingClientRect(), {header,footer}=viewport();
           const occupied:{left:number;right:number;top:number;bottom:number}[]=[];
           // Lift nearby labels along their stems, then omit a lower-priority
           // label only when no clear position remains. Keep an open stack still.
@@ -468,7 +469,7 @@ export default function GlobeView({ locale, historicalGeography = null, events, 
             let chosen=previousLift, placed={left:box.left,right:box.right,top:box.top,bottom:box.bottom}, overlap=true;
             for(const lift of choices){
               const candidate={left:box.left,right:box.right,top:box.top+previousLift-lift,bottom:box.bottom+previousLift-lift};
-              if(candidate.top<bounds.top+8)continue;
+              if(candidate.top<bounds.top+header+8)continue;
               if(!occupied.some(other=>candidate.left<other.right+8 && candidate.right+8>other.left && candidate.top<other.bottom+8 && candidate.bottom+8>other.top)){
                 chosen=lift;placed=candidate;overlap=false;break;
               }
@@ -482,7 +483,7 @@ export default function GlobeView({ locale, historicalGeography = null, events, 
           for(const node of geographyNodes){
             if(!node.isConnected || node.style.display==="none")continue;
             const box=node.firstElementChild!.getBoundingClientRect();
-            const hidden=box.top<bounds.top+100 || box.bottom>bounds.bottom-footer-8 || box.left<bounds.left+8 || box.right>bounds.right-8 || occupied.some(o=>box.left<o.right+5 && box.right+5>o.left && box.top<o.bottom+3 && box.bottom+3>o.top);
+            const hidden=box.top<bounds.top+header || box.bottom>bounds.bottom-footer-8 || box.left<bounds.left+8 || box.right>bounds.right-8 || occupied.some(o=>box.left<o.right+5 && box.right+5>o.left && box.top<o.bottom+3 && box.bottom+3>o.top);
             node.dataset.obscured=String(hidden);node.inert=hidden;
             if(!hidden)occupied.push(box);
           }

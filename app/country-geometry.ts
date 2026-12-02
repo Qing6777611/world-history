@@ -243,7 +243,7 @@ export function countryViewportView(f: CountryFeature, viewport: { width: number
 }
 
 export function countryPalette(features: CountryFeature[]) {
-  const palette = ["#78938b", "#b0a180", "#728fa2", "#9a8e9d", "#8a9b71", "#af8c76", "#7eaaa3"];
+  const palette = ["#81978d", "#b0a187", "#738f99", "#a39791", "#939c81", "#b0957e", "#80a79d"];
   if (features.some(isHistoricalFeature)) return new Map(features.map(feature => {
     return [countryCode(feature), palette[identityHash(countryCode(feature)) % palette.length]];
   }));

@@ -39,6 +39,7 @@ export function HistoricalMapControls({ locale, mode, today, year, status, count
         </div>
         <button type="button" className="map-source-button" onClick={() => setInfoOpen(true)} aria-label={zh ? "疆域来源与覆盖范围" : "Territory sources and coverage"}><Info size={18} aria-hidden="true" /></button>
       </div>
+      <div className="map-status-stack">
       <p className="historical-map-status" role="status" aria-live="polite">
         {mode === "historical" && status === "loading" && <LoaderCircle size={14} className="loading-icon" aria-hidden="true" />}
         <span>{note}</span>
@@ -46,6 +47,7 @@ export function HistoricalMapControls({ locale, mode, today, year, status, count
       {mode === "historical" && status === "error" && <button type="button" className="map-data-action" onClick={onRetry}>{zh ? "重试加载疆域" : "Retry territories"}</button>}
       {mode === "historical" && status === "unavailable" && <button type="button" className="map-data-action" onClick={onCoveredYear}>{zh ? `查看${yearText(nearestYear)}疆域` : `View territories in ${yearText(nearestYear)}`}</button>}
       {mode === "historical" && regionNotice && <p className="historical-region-notice" role="status">{zh ? "该政权在这一年未收录，已返回全球范围。" : "This polity is not recorded in this year. Showing the world."}</p>}
+      </div>
     </aside>
     <Dialog open={infoOpen} onOpenChange={setInfoOpen}><DialogContent className="atlas-dialog map-source-dialog"><DialogHeader>
       <DialogTitle>{zh ? "疆域资料" : "About the territories"}</DialogTitle>

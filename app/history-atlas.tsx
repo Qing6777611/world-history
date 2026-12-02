@@ -296,13 +296,19 @@ export default function HistoryAtlas({ initialToday }: { initialToday: number })
 
   // Coarse views state their precision instead of inventing a day.
   const renderDate = () => {
-    if (isToday || unit === "day") return <>
-      {parts.year < 0 && <span>公元前 </span>}{Math.abs(parts.year)}<span> 年 </span>{String(parts.month).padStart(2, "0")}<span> 月 </span>{String(parts.day).padStart(2, "0")}<span> 日</span>
+    const decade = unit === "decade";
+    const displayYear = decade
+      ? parts.year < 0 ? Math.ceil(Math.abs(parts.year) / 100) : Math.abs(parts.year) - (Math.abs(parts.year) % 10)
+      : Math.abs(parts.year);
+    return <>
+      <span className="current-date-year">{displayYear}</span>
+      <span className="current-date-detail">
+        <span>{decade ? parts.year < 0 ? "公元前 · 世纪" : "公元 · 年代" : parts.year < 0 ? "公元前" : "公元"}</span>
+        {(isToday || unit === "day") && <strong>{String(parts.month).padStart(2, "0")} 月 {String(parts.day).padStart(2, "0")} 日</strong>}
+        {!isToday && unit === "month" && <strong>{String(parts.month).padStart(2, "0")} 月</strong>}
+      </span>
+      <Pencil className="date-edit-icon" size={14} aria-hidden="true" />
     </>;
-    if (unit === "month") return <>{parts.year < 0 && <span>公元前 </span>}{Math.abs(parts.year)}<span> 年 </span>{String(parts.month).padStart(2, "0")}<span> 月</span></>;
-    if (unit === "year") return <>{parts.year < 0 && <span>公元前 </span>}{Math.abs(parts.year)}<span> 年</span></>;
-    if (parts.year < 0) return <><span>公元前 </span>{Math.ceil(Math.abs(parts.year) / 100)}<span> 世纪</span></>;
-    return <>{Math.abs(parts.year) - (Math.abs(parts.year) % 10)}<span> 年代</span></>;
   };
 
   const selectedCountry = selectedEvent?.country ? historicalMode && historyManifest
@@ -329,10 +335,24 @@ export default function HistoryAtlas({ initialToday }: { initialToday: number })
 
   return <main className="atlas-app" data-history-controls="true" lang={locale === "zh" ? "zh-Hans" : "en"}>
     <h1 className="sr-only">纪元 · 世界历史地图</h1>
-    <HistoricalMapControls locale={locale} mode={historicalMode ? "historical" : "modern"} today={isToday} year={parts.year} status={geography.status}
-      count={historicalFeatures.length} regionNotice={regionNotice} onModeChange={changeMapMode} onRetry={() => setGeographyAttempt(value => value + 1)}
-      onCoveredYear={() => changeTime(timestamp(parts.year < historicalCoverage.minYear ? historicalCoverage.minYear : historicalCoverage.maxYear))} />
-    <button className="locale-toggle" onClick={() => setLocale(locale === "zh" ? "en" : "zh")} aria-label={locale === "zh" ? "切换到英文" : "切换到中文"}>{locale === "zh" ? "中" : "EN"}</button>
+    <header className="atlas-header">
+      <div className="atlas-brand" aria-label="纪元 · Atlas of Ages">
+        <span className="brand-sigil" aria-hidden="true"><i /></span>
+        <span className="brand-copy"><strong>纪元</strong><small>ATLAS OF AGES</small></span>
+      </div>
+      <div className="atlas-header-actions">
+        <HistoricalMapControls locale={locale} mode={historicalMode ? "historical" : "modern"} today={isToday} year={parts.year} status={geography.status}
+          count={historicalFeatures.length} regionNotice={regionNotice} onModeChange={changeMapMode} onRetry={() => setGeographyAttempt(value => value + 1)}
+          onCoveredYear={() => changeTime(timestamp(parts.year < historicalCoverage.minYear ? historicalCoverage.minYear : historicalCoverage.maxYear))} />
+        <span className="header-separator" aria-hidden="true" />
+        <button className="locale-toggle" onClick={() => setLocale(locale === "zh" ? "en" : "zh")} aria-label={locale === "zh" ? "切换到英文" : "切换到中文"}>{locale === "zh" ? "EN" : "中"}</button>
+      </div>
+    </header>
+    <aside className="atlas-intro" aria-hidden="true">
+      <span>{locale === "zh" ? "THE WORLD, IN TIME" : "A JOURNEY THROUGH TIME"}</span>
+      <p>{locale === "zh" ? <>每一刻，<br />都是一个世界。</> : <>Every moment,<br />a world of its own.</>}</p>
+      <small>{locale === "zh" ? "拖动旋转 · 滚轮缩放" : "Drag to rotate · Scroll to zoom"}</small>
+    </aside>
     <section className="globe-area" ref={globeArea} aria-label="世界历史探索">
       <div className="keyboard-region-picker"><NativeSelect aria-label={locale === "zh" ? historicalMode ? "选择历史政权" : "选择国家或地区" : historicalMode ? "Choose a historical polity" : "Choose a country or region"} disabled={!countries.length} value={activeRegion?.code || ""} onChange={(e) => e.target.value ? setCommand({ id: performance.now(), action: "country", code: e.target.value }) : returnToWorld()}><NativeSelectOption value="">{locale === "zh" ? "全球视图" : "World view"}</NativeSelectOption>{countries.map((country) => <NativeSelectOption key={country.code} value={country.code}>{country.name}</NativeSelectOption>)}</NativeSelect></div>
       <GlobeView locale={locale} historicalGeography={historicalMap} events={events} selectedEvent={selectedEvent} spinning={!selected && (activeRegion ? regionSpinning : spinning)} command={command} selectedCountry={activeRegion?.code || null} onRegionSelect={selectRegion} onCountriesReady={setCountries} onSelect={(items) => { if (items[0]) selectEvent(items[0]); }} onHover={setHover} onReset={returnToWorld} onToggleSpin={() => activeRegion ? setRegionSpinning((value) => !value) : setSpinning((value) => !value)} />
@@ -340,28 +360,42 @@ export default function HistoryAtlas({ initialToday }: { initialToday: number })
     </section>
 
     <section className="timeline" aria-label="历史时间轴">
-      {dataStatus === "ready" ? (!hasRegionEvents ? <div className="map-history-status" role="status">{activeRegion ? `${activeRegion.name} · ${visibleScope.tier ? "这一范围内没有已定位的事件" : "暂无已定位的事件"}` : visibleScope.tier ? `${scopeTitle} · 没有已定位的事件` : `${({day:"这一天",month:"这个月",year:"这一年",decade:"这一时期"} as Record<string,string>)[unit]}在当前数据集中暂无收录`}</div> : null)
-        : dataStatus === "error" ? <div className="map-history-status" role="status"><button onClick={retryData}>历史资料暂未加载 · 重试</button></div>
-        : <div className="map-history-status" role="status">正在读取历史资料…</div>}
-      {(!isToday || (degraded && visibleScope.tier)) && <div className="day-context">
-        {!isToday && <button onClick={goToday}>回到今天</button>}
-        {degraded && visibleScope.tier && <span className="scope-note">该{TIER_LABEL[unit].slice(1)}未收录 · 显示{TIER_LABEL[visibleScope.tier].slice(1)}</span>}
-      </div>}
-      <button className="current-year" onClick={() => { setDateOpen(true); setDateError(""); }} aria-label={`当前${isToday ? `${yearLabel(parts.year)} ${parts.month}月${parts.day}日` : edgeLabel(time, unit)}，点击修改日期`} title="点击修改日期">{renderDate()}<Pencil className="date-edit-icon" size={15} aria-hidden="true" /></button>
-      <div className="timeline-line">
-        <div className="timeline-track">
-          <Slider className="time-slider" min={0} max={sliderMax} step={1} value={[sliderValue]} aria-label="历史日期" onValueChange={(value) => changeTime(domainMin + value[0] * DAY)} onKeyDownCapture={event => {
-            const direction = ["ArrowRight", "ArrowUp", "PageUp"].includes(event.key) ? 1 : ["ArrowLeft", "ArrowDown", "PageDown"].includes(event.key) ? -1 : 0;
-            if (!direction && event.key !== "Home" && event.key !== "End") return;
-            event.preventDefault();
-            event.stopPropagation();
-            const amount = direction * (event.shiftKey || event.key.startsWith("Page") ? 10 : 1);
-            changeTime(event.key === "Home" ? domainMin : event.key === "End" ? domainMax : shiftCalendarTime(time, unit, amount, maxYear));
-          }} />
-          <div className="timeline-ticks" aria-hidden="true">{ticks.map((tick) => <i key={tick} style={{ left: `${(tick - domainMin) / (domainMax - domainMin) * 100}%` }} />)}</div>
+      <div className="time-console">
+        <div className="time-console-top">
+          <div className="date-display">
+            <span className="date-kicker"><i aria-hidden="true" />{isToday ? "历史上的今天" : "历史观测"}</span>
+            <button className="current-year" onClick={() => { setDateOpen(true); setDateError(""); }} aria-label={`当前${isToday ? `${yearLabel(parts.year)} ${parts.month}月${parts.day}日` : edgeLabel(time, unit)}，点击修改日期`} title="点击修改日期">{renderDate()}</button>
+          </div>
+          <button className="event-list-toggle" onClick={() => setListOpen(true)} disabled={dataStatus !== "ready"} aria-haspopup="dialog" aria-label={`查看${listTitle}，共 ${visibleEvents.length} 条`}><History size={17} aria-hidden="true" /><span className="event-list-toggle-label" aria-hidden="true">{isToday ? "历史上的今天" : "事件档案"}</span><b>{dataStatus === "ready" ? visibleEvents.length : "…"}</b><ArrowRight size={16} aria-hidden="true" /></button>
+        </div>
+        <div className="timeline-line">
+          <span className="timeline-era">{edgeLabel(domainMin, "year")}</span>
+          <div className="timeline-track">
+            <Slider className="time-slider" min={0} max={sliderMax} step={1} value={[sliderValue]} aria-label="历史日期" onValueChange={(value) => changeTime(domainMin + value[0] * DAY)} onKeyDownCapture={event => {
+              const direction = ["ArrowRight", "ArrowUp", "PageUp"].includes(event.key) ? 1 : ["ArrowLeft", "ArrowDown", "PageDown"].includes(event.key) ? -1 : 0;
+              if (!direction && event.key !== "Home" && event.key !== "End") return;
+              event.preventDefault();
+              event.stopPropagation();
+              const amount = direction * (event.shiftKey || event.key.startsWith("Page") ? 10 : 1);
+              changeTime(event.key === "Home" ? domainMin : event.key === "End" ? domainMax : shiftCalendarTime(time, unit, amount, maxYear));
+            }} />
+            <div className="timeline-ticks" aria-hidden="true">{ticks.map((tick) => <i key={tick} style={{ left: `${(tick - domainMin) / (domainMax - domainMin) * 100}%` }}><span>{yearLabel(Math.round(dateParts(tick).year / 100) * 100 || 1)}</span></i>)}</div>
+          </div>
+          <span className="timeline-era">{edgeLabel(domainMax, "year")}</span>
+        </div>
+        <div className="timeline-footer">
+          <div className="timeline-status">
+            {dataStatus === "ready" ? (!hasRegionEvents ? <div className="map-history-status" role="status">{activeRegion ? `${activeRegion.name} · ${visibleScope.tier ? "这一范围内没有已定位的事件" : "暂无已定位的事件"}` : visibleScope.tier ? `${scopeTitle} · 没有已定位的事件` : `${({day:"这一天",month:"这个月",year:"这一年",decade:"这一时期"} as Record<string,string>)[unit]}在当前数据集中暂无收录`}</div> : <span className="timeline-region">{activeRegion?.name || (isToday ? "同在这一天，跨越千年" : "全球视野")}</span>)
+              : dataStatus === "error" ? <div className="map-history-status" role="status"><button onClick={retryData}>历史资料暂未加载 · 重试</button></div>
+              : <div className="map-history-status" role="status">正在读取历史资料…</div>}
+            {degraded && visibleScope.tier && <span className="scope-note">该{TIER_LABEL[unit].slice(1)}未收录 · 显示{TIER_LABEL[visibleScope.tier].slice(1)}</span>}
+          </div>
+          <div className="day-context">
+            {!isToday && <button onClick={goToday}>回到今天</button>}
+            <span className="timeline-hint">{locale === "zh" ? "拖动刻度，穿越时间" : "Drag the timeline to travel"}</span>
+          </div>
         </div>
       </div>
-      <div className="timeline-ends"><span>{edgeLabel(domainMin, "year")}</span><button className="event-list-toggle" onClick={() => setListOpen(true)} disabled={dataStatus !== "ready"} aria-haspopup="dialog" aria-label={`查看${listTitle}，共 ${visibleEvents.length} 条`}><History size={15} aria-hidden="true" /><span className="event-list-toggle-label" aria-hidden="true">{isToday ? "历史上的今天" : "事件列表"}</span><b>{dataStatus === "ready" ? visibleEvents.length : "…"}</b></button><span>{edgeLabel(domainMax, "year")}</span></div>
       <span className="sr-only">当前进度 {Math.round(percent)}%。方向键按当前粒度调整，点击日期可输入准确日期。</span>
     </section>
 
